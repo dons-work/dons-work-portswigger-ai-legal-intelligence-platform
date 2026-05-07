@@ -1,0 +1,1328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PortSwigger | AI Legal Intelligence Platform</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700;800&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --ps-orange: #FF6733;
+            --ps-orange-light: rgba(255,103,51,0.12);
+            --ps-white: #FFFFFF;
+            --ps-black: #1C1C1B;
+            --ps-gray-bg: #F3F4F6;
+            --ps-border: #E4E4E4;
+            --ps-panel: #FAFAFA;
+        }
+        * { box-sizing: border-box; }
+        body {
+            font-family: 'DM Sans', sans-serif;
+            background-color: var(--ps-gray-bg);
+            color: var(--ps-black);
+            overflow: hidden;
+            height: 100vh;
+        }
+        code, .mono { font-family: 'DM Mono', monospace; }
+
+        /* Scrollbars */
+        ::-webkit-scrollbar { width: 4px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #d1d1d1; border-radius: 4px; }
+
+        /* Clause highlights */
+        .clause-highlight {
+            background: rgba(255,103,51,0.08);
+            border-bottom: 2px solid var(--ps-orange);
+            cursor: pointer;
+            transition: background 0.2s;
+            padding: 1px 0;
+        }
+        .clause-highlight:hover { background: rgba(255,103,51,0.18); }
+        .clause-highlight.active { background: rgba(255,103,51,0.22); }
+
+        /* Sidebar nav */
+        .nav-contract { cursor: pointer; border-radius: 12px; transition: all 0.15s; border-left: 3px solid transparent; }
+        .nav-contract:hover { background: #F5F5F5; }
+        .nav-contract.active { background: #FFF2ED; border-left-color: var(--ps-orange); }
+
+        /* Workflow tracker */
+        #workflow-tracker { transition: transform 0.35s cubic-bezier(.4,0,.2,1), opacity 0.35s; }
+        #workflow-tracker.hidden-tracker { transform: translateY(100%); opacity: 0; pointer-events: none; }
+
+        /* Stage pills */
+        .stage-pill {
+            display: flex; align-items: center; gap: 6px;
+            padding: 6px 10px; border-radius: 20px; font-size: 10px; font-weight: 700;
+            letter-spacing: 0.05em; text-transform: uppercase; white-space: nowrap;
+            transition: all 0.2s; cursor: default;
+        }
+        .stage-pill.done { background: #DCFCE7; color: #16a34a; }
+        .stage-pill.active { background: var(--ps-orange); color: white; box-shadow: 0 0 0 3px rgba(255,103,51,0.25); }
+        .stage-pill.pending { background: #F3F4F6; color: #9CA3AF; }
+        .stage-pill.blocked { background: #FEE2E2; color: #DC2626; }
+        .stage-arrow { color: #CBD5E1; font-size: 10px; flex-shrink: 0; }
+
+        /* AI Chat */
+        #ai-chat-panel { 
+            position: fixed; bottom: 80px; right: 24px; width: 360px; 
+            background: white; border-radius: 20px; 
+            box-shadow: 0 20px 60px rgba(0,0,0,0.15), 0 0 0 1px rgba(0,0,0,0.06);
+            z-index: 200; overflow: hidden;
+            transform-origin: bottom right;
+            transition: transform 0.3s cubic-bezier(.4,0,.2,1), opacity 0.3s;
+        }
+        #ai-chat-panel.chat-closed { transform: scale(0.85); opacity: 0; pointer-events: none; }
+        #chat-fab {
+            position: fixed; bottom: 24px; right: 24px; z-index: 201;
+            width: 52px; height: 52px; border-radius: 50%;
+            background: var(--ps-orange); color: white;
+            display: flex; align-items: center; justify-content: center;
+            cursor: pointer; box-shadow: 0 6px 20px rgba(255,103,51,0.45);
+            transition: transform 0.2s, box-shadow 0.2s;
+            border: none; font-size: 18px;
+        }
+        #chat-fab:hover { transform: scale(1.08); box-shadow: 0 8px 28px rgba(255,103,51,0.55); }
+        .chat-msg { animation: msgIn 0.25s ease; }
+        @keyframes msgIn { from { opacity:0; transform: translateY(8px); } to { opacity:1; transform: translateY(0); } }
+
+        /* Overlay */
+        .modal-overlay { position: fixed; inset: 0; background: rgba(28,28,27,0.6); z-index: 300; backdrop-filter: blur(2px); display: none; align-items: center; justify-content: center; }
+        .modal-overlay.show { display: flex; }
+        .modal-box { background: white; border-radius: 20px; padding: 32px; max-width: 460px; width: 90%; box-shadow: 0 30px 80px rgba(0,0,0,0.2); animation: modalIn 0.25s ease; }
+        @keyframes modalIn { from { opacity:0; transform: scale(0.94) translateY(10px); } to { opacity:1; transform: scale(1) translateY(0); } }
+
+        /* Pulse */
+        .ai-pulse { animation: pulse 2s cubic-bezier(0.4,0,0.6,1) infinite; }
+        @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.5} }
+        .dot-blink { animation: blink 1.2s step-start infinite; }
+        @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0} }
+
+        /* Funnel */
+        .funnel-bar { transition: width 1s ease; }
+
+        /* KPI strip */
+        .hero-kpi { background: linear-gradient(135deg, #1C1C1B 0%, #111110 100%); }
+
+        /* Btn */
+        .btn-ps { background: var(--ps-orange); color: white; border-radius: 10px; font-weight: 700; font-size: 12px; padding: 10px 18px; transition: filter 0.15s, transform 0.1s; border: none; cursor: pointer; }
+        .btn-ps:hover { filter: brightness(1.08); }
+        .btn-ps:active { transform: scale(0.97); }
+        .btn-ghost { background: transparent; border: 1px solid var(--ps-border); border-radius: 10px; font-weight: 600; font-size: 12px; padding: 9px 14px; cursor: pointer; color: #555; transition: background 0.15s; }
+        .btn-ghost:hover { background: #F5F5F5; }
+
+        /* SLA timer */
+        .sla-urgent { color: #DC2626; }
+        .sla-warn { color: #D97706; }
+        .sla-ok { color: #16a34a; }
+
+        /* Dropdown */
+        .dropdown-menu { position: absolute; background: white; border-radius: 12px; box-shadow: 0 10px 40px rgba(0,0,0,0.12); border: 1px solid var(--ps-border); z-index: 100; min-width: 180px; overflow: hidden; display: none; }
+        .dropdown-menu.open { display: block; animation: dropIn 0.15s ease; }
+        @keyframes dropIn { from { opacity:0; transform:translateY(-6px); } to { opacity:1; transform:translateY(0); } }
+        .dropdown-item { padding: 10px 16px; font-size: 12px; font-weight: 500; cursor: pointer; transition: background 0.12s; display: flex; align-items: center; gap: 8px; }
+        .dropdown-item:hover { background: var(--ps-gray-bg); }
+
+        /* Badge */
+        .badge { font-size: 9px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; padding: 2px 7px; border-radius: 20px; }
+
+        .doc-viewer { background: white; border-radius: 16px; border: 1px solid var(--ps-border); box-shadow: 0 2px 20px rgba(0,0,0,0.04); }
+
+        /* Confidence bar smooth */
+        #confidenceBar { transition: width 1s ease-in-out; }
+
+        /* Tooltip */
+        .tooltip-wrap { position: relative; }
+        .tooltip-tip { position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%); background: #1C1C1B; color: white; font-size: 10px; padding: 4px 8px; border-radius: 6px; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity 0.15s; z-index: 500; }
+        .tooltip-wrap:hover .tooltip-tip { opacity: 1; }
+
+        /* Tabs */
+        .tab-btn { font-size: 11px; font-weight: 700; padding: 6px 14px; border-radius: 8px; cursor: pointer; transition: all 0.15s; color: #888; }
+        .tab-btn.active { background: var(--ps-orange); color: white; }
+    </style>
+</head>
+<body class="h-screen flex flex-col">
+
+    <!-- ============ TOP NAV ============ -->
+    <nav class="h-14 bg-white border-b border-[var(--ps-border)] flex items-center justify-between px-6 z-50 flex-shrink-0">
+        <div class="flex items-center gap-6">
+            <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 bg-[#FF6733] flex items-center justify-center rounded-xl shadow">
+                    <i class="fas fa-brain text-white text-base"></i>
+                </div>
+                <div>
+                    <span class="font-extrabold text-lg tracking-tight block leading-none">PortSwigger</span>
+                    <span class="text-[9px] uppercase font-bold text-gray-400 tracking-widest">Legal Intelligence</span>
+                </div>
+            </div>
+            <div class="hidden md:flex gap-1 text-[11px] font-semibold">
+                <button onclick="showPage('dashboard')" class="nav-page-btn px-4 py-2 rounded-lg text-gray-500 hover:bg-gray-100 transition-colors" data-page="dashboard">Dashboard</button>
+                <button onclick="showPage('review')" class="nav-page-btn px-4 py-2 rounded-lg text-[#FF6733] bg-[#FFF2ED] font-bold" data-page="review">Review Workspace</button>
+                <button onclick="showPage('playbooks')" class="nav-page-btn px-4 py-2 rounded-lg text-gray-500 hover:bg-gray-100 transition-colors" data-page="playbooks">Playbooks</button>
+                <button onclick="showPage('intelligence')" class="nav-page-btn px-4 py-2 rounded-lg text-gray-500 hover:bg-gray-100 transition-colors" data-page="intelligence">Intelligence</button>
+            </div>
+        </div>
+        <div class="flex items-center gap-3">
+            <div class="px-3 py-1 bg-green-50 text-green-600 rounded-full text-[9px] font-bold border border-green-100">
+                <i class="fas fa-circle text-[7px] mr-1"></i> SYSTEM ONLINE
+            </div>
+            <!-- Notifications -->
+            <div class="relative tooltip-wrap">
+                <button onclick="toggleDropdown('notif-menu')" class="w-8 h-8 flex items-center justify-center text-gray-400 hover:text-gray-700 hover:bg-gray-100 rounded-lg transition-colors relative">
+                    <i class="fas fa-bell text-sm"></i>
+                    <span class="absolute top-1 right-1 w-2 h-2 bg-red-500 rounded-full border border-white"></span>
+                </button>
+                <span class="tooltip-tip">Notifications</span>
+                <div id="notif-menu" class="dropdown-menu" style="right:0; top:calc(100% + 8px); min-width:260px;">
+                    <div class="px-4 py-3 border-b text-[10px] font-black text-gray-400 uppercase tracking-widest">Notifications</div>
+                    <div class="dropdown-item text-red-600"><i class="fas fa-exclamation-circle"></i> Schuppe MSA — SLA breached in 2h</div>
+                    <div class="dropdown-item text-amber-600"><i class="fas fa-clock"></i> Medhurst DPA — awaiting signature</div>
+                    <div class="dropdown-item text-gray-500"><i class="fas fa-check-circle text-green-500"></i> Ondricka NDA auto-approved</div>
+                </div>
+            </div>
+            <!-- Settings -->
+            <div class="relative tooltip-wrap">
+                <button onclick="toggleDropdown('settings-menu')" class="w-8 h-8 flex items-center justify-center text-gray-400 hover:text-gray-700 hover:bg-gray-100 rounded-lg transition-colors">
+                    <i class="fas fa-cog text-sm"></i>
+                </button>
+                <span class="tooltip-tip">Settings</span>
+                <div id="settings-menu" class="dropdown-menu" style="right:0; top:calc(100% + 8px);">
+                    <div class="dropdown-item"><i class="fas fa-sliders-h text-gray-400"></i> AI Settings</div>
+                    <div class="dropdown-item"><i class="fas fa-book text-gray-400"></i> Playbook Manager</div>
+                    <div class="dropdown-item"><i class="fas fa-users text-gray-400"></i> Team Permissions</div>
+                    <div class="dropdown-item text-red-500"><i class="fas fa-sign-out-alt"></i> Sign Out</div>
+                </div>
+            </div>
+            <!-- Profile DS -->
+            <div class="relative tooltip-wrap">
+                <button onclick="toggleDropdown('profile-menu')" class="w-8 h-8 rounded-full bg-[#FF6733] flex items-center justify-center text-white text-xs font-black shadow-sm hover:opacity-90 transition-opacity">DS</button>
+                <span class="tooltip-tip">Don Spampinato</span>
+                <div id="profile-menu" class="dropdown-menu" style="right:0; top:calc(100% + 8px);">
+                    <div class="px-4 py-3 border-b">
+                        <p class="font-bold text-sm">Don Spampinato</p>
+                        <p class="text-xs text-gray-400">Senior Strategy Lead</p>
+                    </div>
+                    <div class="dropdown-item"><i class="fas fa-user text-gray-400"></i> Profile</div>
+                    <div class="dropdown-item"><i class="fas fa-key text-gray-400"></i> API Access</div>
+                    <div class="dropdown-item text-red-500"><i class="fas fa-sign-out-alt"></i> Sign Out</div>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <div class="flex flex-1 overflow-hidden">
+        
+        <!-- ============ LEFT SIDEBAR ============ -->
+        <aside class="w-64 bg-white border-r border-[var(--ps-border)] flex flex-col flex-shrink-0 hidden lg:flex">
+            <div class="p-5">
+                <div class="flex items-center justify-between mb-4">
+                    <h2 class="text-[9px] font-black text-gray-400 uppercase tracking-widest">Contract Queue</h2>
+                    <button onclick="showNewContractModal()" class="w-6 h-6 bg-[#FF6733] rounded-md flex items-center justify-center text-white text-xs hover:opacity-90 transition-opacity">
+                        <i class="fas fa-plus"></i>
+                    </button>
+                </div>
+                <!-- Search -->
+                <div class="relative mb-3">
+                    <i class="fas fa-search absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-300 text-xs"></i>
+                    <input type="text" placeholder="Search contracts..." oninput="filterContracts(this.value)" class="w-full text-xs pl-7 pr-3 py-2 bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:border-[#FF6733]">
+                </div>
+                <div id="contract-list" class="space-y-1">
+                    <div class="nav-contract active p-3" onclick="selectContract(this,'schuppe')">
+                        <div class="flex justify-between items-start mb-0.5">
+                            <span class="font-bold text-sm">Schuppe & Sons</span>
+                            <span class="badge bg-red-100 text-red-600">HIGH</span>
+                        </div>
+                        <p class="text-[11px] text-gray-400">Master Service Agreement</p>
+                        <div class="flex items-center gap-2 mt-1.5">
+                            <div class="h-1 bg-gray-100 rounded-full flex-1 overflow-hidden">
+                                <div class="h-full bg-orange-400 rounded-full" style="width:65%"></div>
+                            </div>
+                            <span class="text-[9px] text-gray-400">65%</span>
+                        </div>
+                    </div>
+                    <div class="nav-contract p-3" onclick="selectContract(this,'ondricka')">
+                        <div class="flex justify-between items-start mb-0.5">
+                            <span class="font-bold text-sm">Ondricka Ltd</span>
+                            <span class="badge bg-green-100 text-green-600">PASS</span>
+                        </div>
+                        <p class="text-[11px] text-gray-400">NDA — Standard Template</p>
+                        <div class="flex items-center gap-2 mt-1.5">
+                            <div class="h-1 bg-gray-100 rounded-full flex-1 overflow-hidden">
+                                <div class="h-full bg-green-400 rounded-full" style="width:100%"></div>
+                            </div>
+                            <span class="text-[9px] text-gray-400">100%</span>
+                        </div>
+                    </div>
+                    <div class="nav-contract p-3" onclick="selectContract(this,'medhurst')">
+                        <div class="flex justify-between items-start mb-0.5">
+                            <span class="font-bold text-sm">Medhurst Group</span>
+                            <span class="badge bg-amber-100 text-amber-600">REVIEW</span>
+                        </div>
+                        <p class="text-[11px] text-gray-400">Data Processing Agreement</p>
+                        <div class="flex items-center gap-2 mt-1.5">
+                            <div class="h-1 bg-gray-100 rounded-full flex-1 overflow-hidden">
+                                <div class="h-full bg-amber-400 rounded-full" style="width:40%"></div>
+                            </div>
+                            <span class="text-[9px] text-gray-400">40%</span>
+                        </div>
+                    </div>
+                    <div class="nav-contract p-3" onclick="selectContract(this,'brightfield')">
+                        <div class="flex justify-between items-start mb-0.5">
+                            <span class="font-bold text-sm">Brightfield Tech</span>
+                            <span class="badge bg-blue-100 text-blue-600">NEW</span>
+                        </div>
+                        <p class="text-[11px] text-gray-400">Software Licence Agreement</p>
+                        <div class="flex items-center gap-2 mt-1.5">
+                            <div class="h-1 bg-gray-100 rounded-full flex-1 overflow-hidden">
+                                <div class="h-full bg-blue-400 rounded-full" style="width:10%"></div>
+                            </div>
+                            <span class="text-[9px] text-gray-400">10%</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- AI Funnel Stats -->
+            <div class="mt-auto p-5 border-t bg-[#FAFAFA]">
+                <h3 class="text-[9px] font-black text-gray-400 uppercase mb-4 tracking-widest">AI Orchestration</h3>
+                <div class="space-y-2">
+                    <div class="flex justify-between items-center">
+                        <span class="text-[10px] text-gray-500">Received</span>
+                        <span class="font-bold text-sm">124</span>
+                    </div>
+                    <div class="h-1.5 bg-gray-100 rounded-full overflow-hidden">
+                        <div class="funnel-bar h-full bg-gray-400 rounded-full" style="width:100%"></div>
+                    </div>
+                    <div class="flex justify-between items-center mt-2">
+                        <span class="text-[10px] text-gray-500">Auto-Approved</span>
+                        <span class="font-bold text-sm text-green-600">91</span>
+                    </div>
+                    <div class="h-1.5 bg-gray-100 rounded-full overflow-hidden">
+                        <div class="funnel-bar h-full bg-green-400 rounded-full" style="width:73%"></div>
+                    </div>
+                    <div class="flex justify-between items-center mt-2">
+                        <span class="text-[10px] text-gray-500">AI-Assisted</span>
+                        <span class="font-bold text-sm text-orange-500">24</span>
+                    </div>
+                    <div class="h-1.5 bg-gray-100 rounded-full overflow-hidden">
+                        <div class="funnel-bar h-full bg-orange-400 rounded-full" style="width:19%"></div>
+                    </div>
+                    <div class="flex justify-between items-center mt-2">
+                        <span class="text-[10px] text-gray-500">Escalated</span>
+                        <span class="font-bold text-sm text-gray-500">9</span>
+                    </div>
+                    <div class="h-1.5 bg-gray-100 rounded-full overflow-hidden">
+                        <div class="funnel-bar h-full bg-gray-300 rounded-full" style="width:7%"></div>
+                    </div>
+                </div>
+                <button onclick="toggleWorkflowTracker()" class="mt-4 w-full btn-ghost flex items-center justify-center gap-2">
+                    <i class="fas fa-route text-[#FF6733]"></i> Workflow Tracker
+                </button>
+            </div>
+        </aside>
+
+        <!-- ============ MAIN ============ -->
+        <main class="flex-1 flex flex-col bg-[#F3F4F6] overflow-hidden">
+
+            <!-- KPI Strip -->
+            <div class="hero-kpi grid grid-cols-4 gap-px flex-shrink-0">
+                <div class="text-white px-6 py-4 cursor-pointer hover:bg-white/5 transition-colors group" onclick="showKpiModal('time')">
+                    <p class="text-[9px] font-bold text-gray-400 uppercase tracking-widest mb-1">Review Time Saved</p>
+                    <p class="text-2xl font-black">14.2 <span class="text-xs font-normal text-gray-400">hrs</span></p>
+                    <p class="text-[9px] text-green-400 mt-0.5 font-bold"><i class="fas fa-caret-up mr-1"></i>22% vs Last Qtr</p>
+                </div>
+                <div class="text-white px-6 py-4 cursor-pointer hover:bg-white/5 transition-colors" onclick="showKpiModal('revenue')" style="border-left: 1px solid rgba(255,255,255,0.06)">
+                    <p class="text-[9px] font-bold text-gray-400 uppercase tracking-widest mb-1">Revenue Unblocked</p>
+                    <p class="text-2xl font-black">£1.8<span class="text-xs font-normal text-gray-400">m</span></p>
+                    <p class="text-[9px] text-green-400 mt-0.5 font-bold">8 contracts accelerated</p>
+                </div>
+                <div class="text-white px-6 py-4 cursor-pointer hover:bg-white/5 transition-colors" onclick="showKpiModal('approval')" style="border-left: 1px solid rgba(255,255,255,0.06)">
+                    <p class="text-[9px] font-bold text-gray-400 uppercase tracking-widest mb-1">Auto-Approval Rate</p>
+                    <p class="text-2xl font-black">82<span class="text-xs font-normal text-gray-400">%</span></p>
+                    <p class="text-[9px] text-blue-400 mt-0.5 font-bold">AI Confidence: 98%</p>
+                </div>
+                <div class="text-white px-6 py-4 cursor-pointer hover:bg-white/5 transition-colors" onclick="showKpiModal('cycle')" style="border-left: 1px solid rgba(255,255,255,0.06)">
+                    <p class="text-[9px] font-bold text-gray-400 uppercase tracking-widest mb-1">Cycle Reduction</p>
+                    <p class="text-2xl font-black">-61<span class="text-xs font-normal text-gray-400">%</span></p>
+                    <p class="text-[9px] text-gray-400 mt-0.5 font-bold">Target: -75%</p>
+                </div>
+            </div>
+
+            <!-- ============ WORKFLOW TRACKER ============ -->
+            <div id="workflow-tracker" class="hidden-tracker bg-white border-b border-[var(--ps-border)] px-6 py-4 flex-shrink-0" style="z-index:40">
+                <div class="flex items-center justify-between mb-3">
+                    <div class="flex items-center gap-3">
+                        <span class="text-[9px] font-black text-gray-400 uppercase tracking-widest">Workflow Tracker</span>
+                        <span class="badge bg-orange-100 text-orange-600" id="wf-contract-label">Schuppe & Sons — MSA</span>
+                        <span class="text-[9px] text-gray-400 font-mono" id="wf-contract-id">#MSA-2024-0047</span>
+                    </div>
+                    <div class="flex items-center gap-4">
+                        <div class="flex items-center gap-2 text-xs">
+                            <i class="fas fa-user text-gray-300 text-xs"></i>
+                            <span class="font-semibold text-gray-600" id="wf-owner">DS — Legal Ops</span>
+                        </div>
+                        <div class="flex items-center gap-2 text-xs" id="wf-sla-display">
+                            <i class="fas fa-clock text-xs"></i>
+                            <span class="font-bold" id="wf-sla-text">2h 14m remaining</span>
+                        </div>
+                        <div id="wf-blocker-badge" class="badge bg-red-100 text-red-600 hidden">
+                            <i class="fas fa-exclamation-triangle mr-1"></i><span id="wf-blocker-text">Awaiting Counsel Sign-off</span>
+                        </div>
+                        <button onclick="toggleWorkflowTracker()" class="text-gray-300 hover:text-gray-600 text-xs ml-2">
+                            <i class="fas fa-times"></i>
+                        </button>
+                    </div>
+                </div>
+                <!-- Stage pills -->
+                <div class="flex items-center gap-1 overflow-x-auto pb-1" id="workflow-stages">
+                    <!-- populated by JS -->
+                </div>
+            </div>
+
+            <!-- Workspace -->
+            <div class="flex-1 flex overflow-hidden p-5 gap-5">
+
+                <!-- Document Viewer -->
+                <div class="flex-1 flex flex-col doc-viewer overflow-hidden">
+                    <div class="h-11 border-b bg-gray-50 flex items-center justify-between px-5 flex-shrink-0">
+                        <div class="flex items-center gap-4">
+                            <span class="text-[9px] font-black text-gray-400 uppercase tracking-widest">Document View</span>
+                            <div class="h-3 w-px bg-gray-200"></div>
+                            <span class="text-xs font-semibold text-gray-600 mono" id="doc-filename">MSA_v2_Final_Counterparty.pdf</span>
+                        </div>
+                        <div class="flex items-center gap-3">
+                            <!-- Tab switcher -->
+                            <div class="flex gap-1 bg-gray-100 p-1 rounded-lg">
+                                <button onclick="switchDocTab('contract')" class="tab-btn active" id="tab-contract">Contract</button>
+                                <button onclick="switchDocTab('redline')" class="tab-btn" id="tab-redline">Redlines</button>
+                                <button onclick="switchDocTab('summary')" class="tab-btn" id="tab-summary">Summary</button>
+                            </div>
+                            <button onclick="showPage('download')" class="w-7 h-7 flex items-center justify-center text-gray-400 hover:text-gray-700 hover:bg-gray-100 rounded transition-colors text-xs">
+                                <i class="fas fa-download"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="flex-1 p-10 overflow-y-auto leading-relaxed text-gray-700 bg-white text-sm" id="doc-content-area">
+                        <!-- CONTRACT TAB (default) -->
+                        <div id="doc-tab-contract">
+                            <h1 class="text-xl font-bold mb-6 text-gray-900">MASTER SERVICES AGREEMENT</h1>
+                            <p class="mb-5">This Master Services Agreement ("Agreement") is made effective as of <strong>May 12, 2024</strong>, by and between <strong>PortSwigger Ltd</strong> ("Company") and <strong>Schuppe & Sons</strong> ("Service Provider").</p>
+                            
+                            <h2 class="font-bold text-base mb-3 text-gray-800">4. INDEMNIFICATION</h2>
+                            <p class="mb-5">
+                                <span class="clause-highlight" id="clause-indemnity" onclick="focusClause('indemnity')">
+                                    4.1 Service Provider shall indemnify, defend, and hold harmless PortSwigger from and against any and all claims, losses, liabilities, and expenses, including reasonable attorney fees, arising out of any breach of warranty or gross negligence.
+                                </span>
+                            </p>
+
+                            <h2 class="font-bold text-base mb-3 text-gray-800">5. LIMITATION OF LIABILITY</h2>
+                            <p class="mb-5">
+                                <span class="clause-highlight" id="clause-liability" onclick="focusClause('liability')">
+                                    5.1 EXCEPT FOR OBLIGATIONS UNDER SECTION 4, NEITHER PARTY SHALL BE LIABLE FOR ANY INDIRECT, SPECIAL, OR CONSEQUENTIAL DAMAGES. SERVICE PROVIDER'S TOTAL LIABILITY SHALL NOT EXCEED THE TOTAL FEES PAID UNDER THE SPECIFIC STATEMENT OF WORK IN THE PRECEDING 24 MONTHS.
+                                </span>
+                            </p>
+
+                            <h2 class="font-bold text-base mb-3 text-gray-800">6. INTELLECTUAL PROPERTY</h2>
+                            <p class="mb-5">6.1 All Deliverables produced by Service Provider during the term of this Agreement shall be considered "works made for hire" and shall be the exclusive property of PortSwigger.</p>
+
+                            <h2 class="font-bold text-base mb-3 text-gray-800">7. CONFIDENTIALITY</h2>
+                            <p class="mb-5">7.1 Each party agrees to keep confidential all information disclosed by the other party that is designated as confidential or that reasonably should be understood to be confidential given the nature of the information.</p>
+
+                            <h2 class="font-bold text-base mb-3 text-gray-800">8. TERM &amp; TERMINATION</h2>
+                            <p class="mb-5">8.1 This Agreement shall commence on the Effective Date and continue for an initial term of two (2) years, unless earlier terminated in accordance with this Agreement.</p>
+                            
+                            <div class="mt-10 h-40 bg-gray-50 border-2 border-dashed border-gray-100 flex items-center justify-center text-gray-300 italic text-xs rounded-xl">
+                                End of Page 1 — Standard Terms Continue on Page 2
+                            </div>
+                        </div>
+
+                        <!-- REDLINE TAB (hidden) -->
+                        <div id="doc-tab-redline" class="hidden">
+                            <div class="mb-4 flex items-center gap-3">
+                                <span class="badge bg-red-100 text-red-600">3 Redlines</span>
+                                <span class="badge bg-green-100 text-green-600">1 Accepted</span>
+                                <span class="text-xs text-gray-400">Last updated: 14 May 2024</span>
+                            </div>
+                            <div class="space-y-4">
+                                <div class="border border-red-200 rounded-xl p-4 bg-red-50">
+                                    <div class="flex justify-between mb-2">
+                                        <span class="text-[10px] font-black text-red-500 uppercase">Clause 4.1 — Indemnity Scope</span>
+                                        <span class="badge bg-red-100 text-red-600">Open</span>
+                                    </div>
+                                    <p class="text-xs text-gray-500 line-through mb-1">...arising out of any breach of warranty or gross negligence.</p>
+                                    <p class="text-xs text-green-700 font-semibold">...arising out of any breach of warranty, gross negligence, or third-party IP infringement claims subject to a cap of 2x aggregate fees paid.</p>
+                                    <div class="flex gap-2 mt-3">
+                                        <button class="btn-ps text-[10px] py-1.5 px-3" onclick="acceptRedline(this)">Accept</button>
+                                        <button class="btn-ghost text-[10px] py-1.5 px-3">Reject</button>
+                                        <button class="btn-ghost text-[10px] py-1.5 px-3">Modify</button>
+                                    </div>
+                                </div>
+                                <div class="border border-red-200 rounded-xl p-4 bg-red-50">
+                                    <div class="flex justify-between mb-2">
+                                        <span class="text-[10px] font-black text-red-500 uppercase">Clause 5.1 — Liability Cap</span>
+                                        <span class="badge bg-red-100 text-red-600">Open</span>
+                                    </div>
+                                    <p class="text-xs text-gray-500 line-through mb-1">...fees paid in the preceding 24 months.</p>
+                                    <p class="text-xs text-green-700 font-semibold">...fees paid in the preceding 12 months.</p>
+                                    <div class="flex gap-2 mt-3">
+                                        <button class="btn-ps text-[10px] py-1.5 px-3" onclick="acceptRedline(this)">Accept</button>
+                                        <button class="btn-ghost text-[10px] py-1.5 px-3">Reject</button>
+                                        <button class="btn-ghost text-[10px] py-1.5 px-3">Modify</button>
+                                    </div>
+                                </div>
+                                <div class="border border-green-200 rounded-xl p-4 bg-green-50">
+                                    <div class="flex justify-between mb-2">
+                                        <span class="text-[10px] font-black text-green-600 uppercase">Clause 6.1 — IP Ownership</span>
+                                        <span class="badge bg-green-100 text-green-600">Accepted</span>
+                                    </div>
+                                    <p class="text-xs text-green-700 font-semibold">Works-for-hire language accepted as-is. No change required.</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- SUMMARY TAB (hidden) -->
+                        <div id="doc-tab-summary" class="hidden">
+                            <div class="mb-5">
+                                <h2 class="font-bold text-base mb-1">AI-Generated Executive Summary</h2>
+                                <p class="text-xs text-gray-400">Generated 14 May 2024 · 94% confidence</p>
+                            </div>
+                            <div class="grid grid-cols-2 gap-4 mb-6">
+                                <div class="bg-gray-50 rounded-xl p-4 border border-gray-100">
+                                    <p class="text-[9px] font-black text-gray-400 uppercase tracking-widest mb-1">Contract Value</p>
+                                    <p class="text-xl font-black">£450,000</p>
+                                </div>
+                                <div class="bg-gray-50 rounded-xl p-4 border border-gray-100">
+                                    <p class="text-[9px] font-black text-gray-400 uppercase tracking-widest mb-1">Risk Score</p>
+                                    <p class="text-xl font-black text-red-500">HIGH — 7.4/10</p>
+                                </div>
+                                <div class="bg-gray-50 rounded-xl p-4 border border-gray-100">
+                                    <p class="text-[9px] font-black text-gray-400 uppercase tracking-widest mb-1">Key Issues</p>
+                                    <p class="text-sm font-bold">3 Critical, 1 Minor</p>
+                                </div>
+                                <div class="bg-gray-50 rounded-xl p-4 border border-gray-100">
+                                    <p class="text-[9px] font-black text-gray-400 uppercase tracking-widest mb-1">Recommend</p>
+                                    <p class="text-sm font-bold text-orange-500">Manual Review</p>
+                                </div>
+                            </div>
+                            <div class="space-y-3 text-xs">
+                                <div class="flex gap-3 items-start">
+                                    <div class="w-5 h-5 rounded-full bg-red-100 flex items-center justify-center flex-shrink-0 mt-0.5"><i class="fas fa-exclamation text-red-500 text-[9px]"></i></div>
+                                    <p><strong>Indemnity clause lacks IP carve-out</strong> — exposes PortSwigger to uncapped third-party claims. Deviation from Policy L-04.</p>
+                                </div>
+                                <div class="flex gap-3 items-start">
+                                    <div class="w-5 h-5 rounded-full bg-red-100 flex items-center justify-center flex-shrink-0 mt-0.5"><i class="fas fa-exclamation text-red-500 text-[9px]"></i></div>
+                                    <p><strong>Liability cap set at 24 months</strong> — standard playbook requires 12 months. Negotiate reduction.</p>
+                                </div>
+                                <div class="flex gap-3 items-start">
+                                    <div class="w-5 h-5 rounded-full bg-green-100 flex items-center justify-center flex-shrink-0 mt-0.5"><i class="fas fa-check text-green-500 text-[9px]"></i></div>
+                                    <p><strong>IP ownership clause</strong> — works-for-hire language is standard and acceptable.</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ============ AI COPILOT PANEL ============ -->
+                <aside class="w-80 flex flex-col gap-4 overflow-y-auto">
+                    
+                    <!-- AI Status -->
+                    <div class="bg-[#1C1C1B] text-white p-5 rounded-2xl shadow-xl border-t-4 border-[#FF6733] flex-shrink-0">
+                        <div class="flex items-center gap-2.5 mb-4">
+                            <div class="w-7 h-7 rounded-full bg-[#FF6733] flex items-center justify-center ai-pulse flex-shrink-0">
+                                <i class="fas fa-sparkles text-xs"></i>
+                            </div>
+                            <h3 class="font-extrabold text-[11px] uppercase tracking-widest">AI Legal Copilot</h3>
+                            <div class="ml-auto">
+                                <div class="w-1.5 h-1.5 bg-green-400 rounded-full dot-blink"></div>
+                            </div>
+                        </div>
+                        <div id="aiSummary" class="text-[11px] leading-relaxed text-gray-300">
+                            Click a highlighted clause to trigger AI analysis and get recommendations against your legal playbook.
+                        </div>
+                        <div class="mt-4 pt-4 border-t border-white/10 flex justify-between items-center">
+                            <div>
+                                <p class="text-[9px] text-gray-500 font-bold uppercase mb-1">AI Confidence</p>
+                                <div class="flex items-center gap-2">
+                                    <div class="w-20 bg-gray-700 h-1 rounded-full overflow-hidden">
+                                        <div id="confidenceBar" class="bg-[#FF6733] h-full rounded-full" style="width:0%"></div>
+                                    </div>
+                                    <span id="confidenceText" class="text-[10px] font-bold">—</span>
+                                </div>
+                            </div>
+                            <div class="flex gap-2">
+                                <button onclick="refreshAI()" class="bg-white/10 hover:bg-white/20 p-1.5 rounded text-[10px] transition-colors tooltip-wrap">
+                                    <i class="fas fa-sync-alt"></i>
+                                    <span class="tooltip-tip">Re-analyse</span>
+                                </button>
+                                <button onclick="exportAIReport()" class="bg-white/10 hover:bg-white/20 p-1.5 rounded text-[10px] transition-colors tooltip-wrap">
+                                    <i class="fas fa-file-export"></i>
+                                    <span class="tooltip-tip">Export Report</span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Recommendation Card -->
+                    <div id="recommendationCard" class="bg-white p-5 rounded-2xl shadow-sm border border-gray-200 hidden flex-shrink-0">
+                        <div class="flex items-center justify-between mb-3">
+                            <span class="text-[9px] font-black text-gray-400 uppercase tracking-widest">Recommendation</span>
+                            <span class="badge bg-red-100 text-red-600" id="rec-badge">CRITICAL</span>
+                        </div>
+                        <h4 class="text-sm font-bold mb-2" id="recTitle">—</h4>
+                        <p class="text-[11px] text-gray-500 mb-4" id="recDesc">—</p>
+
+                        <div class="bg-gray-50 p-3 rounded-xl border border-gray-100 mb-4">
+                            <p class="text-[9px] font-bold text-blue-500 uppercase mb-1">AI Suggestion (Playbook Fallback)</p>
+                            <p class="text-[11px] italic text-gray-600" id="recSuggestion">"..."</p>
+                        </div>
+
+                        <div class="flex gap-2">
+                            <button onclick="applyChange(event)" class="flex-1 btn-ps">Apply Change</button>
+                            <button onclick="showEscalateModal()" class="btn-ghost px-3">Escalate</button>
+                            <div class="relative">
+                                <button onclick="toggleDropdown('rec-more')" class="btn-ghost px-3"><i class="fas fa-ellipsis-h"></i></button>
+                                <div id="rec-more" class="dropdown-menu" style="right:0; top:calc(100% + 6px);">
+                                    <div class="dropdown-item"><i class="fas fa-comment text-gray-400"></i> Add Comment</div>
+                                    <div class="dropdown-item"><i class="fas fa-bookmark text-gray-400"></i> Save to Playbook</div>
+                                    <div class="dropdown-item text-red-500"><i class="fas fa-ban"></i> Mark Override</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="mt-4 pt-3 border-t border-gray-100 flex justify-between items-center">
+                            <span class="text-[9px] font-bold text-gray-400">Historical Outcome</span>
+                            <span class="text-[10px] font-bold text-green-600" id="recHistorical">—</span>
+                        </div>
+                    </div>
+
+                    <!-- Policy Match -->
+                    <div id="policyPanel" class="bg-white p-5 rounded-2xl shadow-sm border border-gray-200 hidden flex-shrink-0">
+                        <div class="flex items-center justify-between mb-3">
+                            <span class="text-[9px] font-black text-gray-400 uppercase tracking-widest">Policy Checks</span>
+                            <span class="badge bg-red-100 text-red-600" id="policy-fail-count">2 Fails</span>
+                        </div>
+                        <div id="policy-checks" class="space-y-2 text-[11px]"></div>
+                    </div>
+
+                    <!-- Negotiation Chat mini -->
+                    <div class="bg-white rounded-2xl border border-gray-200 flex flex-col overflow-hidden flex-shrink-0" style="height:240px">
+                        <div class="px-4 py-3 border-b flex items-center justify-between bg-gray-50 flex-shrink-0">
+                            <span class="text-[9px] font-black text-gray-400 uppercase tracking-widest">Team Chat</span>
+                            <div class="flex -space-x-1">
+                                <div class="w-5 h-5 rounded-full bg-blue-500 border-2 border-white flex items-center justify-center text-white text-[8px] font-bold">JK</div>
+                                <div class="w-5 h-5 rounded-full bg-[#FF6733] border-2 border-white flex items-center justify-center text-white text-[8px] font-bold">DS</div>
+                            </div>
+                        </div>
+                        <div class="flex-1 p-3 space-y-2 overflow-y-auto text-[11px]" id="team-chat-msgs">
+                            <div class="flex items-start gap-2">
+                                <div class="w-5 h-5 bg-blue-500 rounded-full flex-shrink-0 flex items-center justify-center text-white text-[7px] font-bold">JK</div>
+                                <div class="bg-gray-100 p-2 rounded-lg rounded-tl-none">Can we push back on §5.1? 24 months is too high.</div>
+                            </div>
+                            <div class="flex items-start gap-2 flex-row-reverse">
+                                <div class="w-5 h-5 bg-[#FF6733] rounded-full flex-shrink-0 flex items-center justify-center text-white text-[7px]"><i class="fas fa-robot"></i></div>
+                                <div class="bg-[#FFF2ED] border border-[#FFD8C9] p-2 rounded-lg rounded-tr-none">AI: Schuppe accepted 12 months in 3/4 recent MSA negotiations.</div>
+                            </div>
+                        </div>
+                        <div class="p-2 border-t flex-shrink-0">
+                            <div class="flex gap-2">
+                                <input type="text" id="team-chat-input" placeholder="Message team..." onkeydown="if(event.key==='Enter') sendTeamMsg()" class="flex-1 text-[11px] border rounded-lg p-2 focus:outline-none focus:border-[#FF6733] bg-gray-50">
+                                <button onclick="sendTeamMsg()" class="w-7 h-7 bg-[#FF6733] rounded-lg flex items-center justify-center text-white text-xs hover:opacity-90">
+                                    <i class="fas fa-paper-plane"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </aside>
+            </div>
+        </main>
+    </div>
+
+    <!-- ============ AI CHATBOT FAB + PANEL ============ -->
+    <button id="chat-fab" onclick="toggleChatPanel()">
+        <i class="fas fa-comment-dots" id="chat-fab-icon"></i>
+    </button>
+
+    <div id="ai-chat-panel" class="chat-closed">
+        <div style="background: linear-gradient(135deg, #1C1C1B, #111110); padding: 16px 20px;" class="flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <div class="w-8 h-8 bg-[#FF6733] rounded-xl flex items-center justify-center ai-pulse">
+                    <i class="fas fa-brain text-white text-sm"></i>
+                </div>
+                <div>
+                    <p class="text-white font-bold text-sm leading-none">Legal AI Assistant</p>
+                    <p class="text-gray-400 text-[9px] mt-0.5">Powered by PortSwigger Intelligence</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-2">
+                <button onclick="clearChat()" class="text-gray-400 hover:text-white text-xs transition-colors"><i class="fas fa-trash-alt"></i></button>
+                <button onclick="toggleChatPanel()" class="text-gray-400 hover:text-white text-xs transition-colors"><i class="fas fa-times"></i></button>
+            </div>
+        </div>
+        
+        <!-- Quick prompts -->
+        <div class="px-4 py-3 border-b border-gray-100 flex gap-2 overflow-x-auto" id="quick-prompts">
+            <button onclick="sendQuickPrompt(this)" class="text-[9px] font-bold px-3 py-1.5 bg-gray-100 rounded-full whitespace-nowrap hover:bg-orange-50 hover:text-orange-600 transition-colors">Summarise risks</button>
+            <button onclick="sendQuickPrompt(this)" class="text-[9px] font-bold px-3 py-1.5 bg-gray-100 rounded-full whitespace-nowrap hover:bg-orange-50 hover:text-orange-600 transition-colors">Check playbook</button>
+            <button onclick="sendQuickPrompt(this)" class="text-[9px] font-bold px-3 py-1.5 bg-gray-100 rounded-full whitespace-nowrap hover:bg-orange-50 hover:text-orange-600 transition-colors">Draft counter-clause</button>
+            <button onclick="sendQuickPrompt(this)" class="text-[9px] font-bold px-3 py-1.5 bg-gray-100 rounded-full whitespace-nowrap hover:bg-orange-50 hover:text-orange-600 transition-colors">Vendor history</button>
+        </div>
+
+        <!-- Messages -->
+        <div id="chat-messages" class="overflow-y-auto p-4 space-y-3 text-sm" style="height:280px">
+            <div class="flex items-start gap-2 chat-msg">
+                <div class="w-6 h-6 bg-[#FF6733] rounded-lg flex-shrink-0 flex items-center justify-center text-white text-[9px]"><i class="fas fa-brain"></i></div>
+                <div class="bg-gray-50 border border-gray-100 rounded-xl rounded-tl-none p-3 text-xs text-gray-700 leading-relaxed">
+                    Hello Don — I'm your AI Legal Assistant. I have full context of the Schuppe & Sons MSA. Ask me anything about the contract, risk posture, negotiation history, or playbook alignment.
+                </div>
+            </div>
+        </div>
+
+        <!-- Input -->
+        <div class="p-3 border-t bg-gray-50">
+            <div class="flex gap-2 items-end">
+                <textarea id="chat-input" placeholder="Ask about this contract..." onkeydown="handleChatKey(event)" class="flex-1 text-xs border rounded-xl p-3 focus:outline-none focus:border-[#FF6733] bg-white resize-none leading-relaxed" rows="2"></textarea>
+                <button onclick="sendChatMessage()" class="w-9 h-9 bg-[#FF6733] rounded-xl flex items-center justify-center text-white hover:opacity-90 flex-shrink-0">
+                    <i class="fas fa-paper-plane text-xs"></i>
+                </button>
+            </div>
+            <p class="text-[9px] text-gray-300 mt-1.5 text-center">AI responses are for guidance only. Always consult qualified legal counsel.</p>
+        </div>
+    </div>
+
+    <!-- ============ MODALS ============ -->
+    <!-- KPI Detail Modal -->
+    <div id="kpi-modal" class="modal-overlay" onclick="closeModal('kpi-modal')">
+        <div class="modal-box" onclick="event.stopPropagation()">
+            <div class="flex justify-between items-start mb-6">
+                <div>
+                    <h2 class="font-extrabold text-xl" id="kpi-modal-title">KPI Detail</h2>
+                    <p class="text-gray-400 text-xs mt-1" id="kpi-modal-sub">Q2 2024</p>
+                </div>
+                <button onclick="closeModal('kpi-modal')" class="text-gray-300 hover:text-gray-600"><i class="fas fa-times"></i></button>
+            </div>
+            <div id="kpi-modal-body"></div>
+        </div>
+    </div>
+
+    <!-- New Contract Modal -->
+    <div id="new-contract-modal" class="modal-overlay" onclick="closeModal('new-contract-modal')">
+        <div class="modal-box" onclick="event.stopPropagation()">
+            <div class="flex justify-between items-start mb-5">
+                <h2 class="font-extrabold text-lg">Ingest New Contract</h2>
+                <button onclick="closeModal('new-contract-modal')" class="text-gray-300 hover:text-gray-600"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="space-y-3">
+                <div>
+                    <label class="text-[10px] font-bold text-gray-400 uppercase tracking-widest block mb-1">Counterparty Name</label>
+                    <input type="text" placeholder="e.g. Acme Corporation" class="w-full border rounded-lg p-2.5 text-sm focus:outline-none focus:border-[#FF6733]">
+                </div>
+                <div>
+                    <label class="text-[10px] font-bold text-gray-400 uppercase tracking-widest block mb-1">Contract Type</label>
+                    <select class="w-full border rounded-lg p-2.5 text-sm focus:outline-none focus:border-[#FF6733]">
+                        <option>Master Service Agreement</option>
+                        <option>NDA</option>
+                        <option>Data Processing Agreement</option>
+                        <option>Software Licence</option>
+                        <option>Statement of Work</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="text-[10px] font-bold text-gray-400 uppercase tracking-widest block mb-1">Upload Document</label>
+                    <div class="border-2 border-dashed border-gray-200 rounded-xl p-6 text-center bg-gray-50 hover:border-[#FF6733] transition-colors cursor-pointer">
+                        <i class="fas fa-cloud-upload-alt text-2xl text-gray-300 mb-2"></i>
+                        <p class="text-xs text-gray-400">Drag & drop PDF or DOCX</p>
+                    </div>
+                </div>
+                <div>
+                    <label class="text-[10px] font-bold text-gray-400 uppercase tracking-widest block mb-1">SLA Deadline</label>
+                    <input type="date" class="w-full border rounded-lg p-2.5 text-sm focus:outline-none focus:border-[#FF6733]">
+                </div>
+                <div class="flex gap-3 pt-2">
+                    <button onclick="ingestContract()" class="flex-1 btn-ps py-3">Ingest & Triage with AI</button>
+                    <button onclick="closeModal('new-contract-modal')" class="btn-ghost px-6">Cancel</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Escalate Modal -->
+    <div id="escalate-modal" class="modal-overlay" onclick="closeModal('escalate-modal')">
+        <div class="modal-box" onclick="event.stopPropagation()">
+            <div class="flex justify-between items-start mb-5">
+                <h2 class="font-extrabold text-lg">Escalate to Legal Team</h2>
+                <button onclick="closeModal('escalate-modal')" class="text-gray-300 hover:text-gray-600"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="space-y-3">
+                <div>
+                    <label class="text-[10px] font-bold text-gray-400 uppercase tracking-widest block mb-1">Assign To</label>
+                    <select class="w-full border rounded-lg p-2.5 text-sm focus:outline-none focus:border-[#FF6733]">
+                        <option>Sarah Chen — Senior Counsel</option>
+                        <option>Marcus Webb — IP Lead</option>
+                        <option>Legal Ops Queue</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="text-[10px] font-bold text-gray-400 uppercase tracking-widest block mb-1">Priority</label>
+                    <div class="flex gap-2">
+                        <button onclick="setPriority(this,'high')" class="flex-1 py-2 border rounded-lg text-xs font-bold text-red-500 border-red-200 bg-red-50 hover:bg-red-100 transition-colors">High</button>
+                        <button onclick="setPriority(this,'medium')" class="flex-1 py-2 border rounded-lg text-xs font-bold text-amber-500 hover:bg-amber-50 transition-colors">Medium</button>
+                        <button onclick="setPriority(this,'low')" class="flex-1 py-2 border rounded-lg text-xs font-bold text-gray-500 hover:bg-gray-100 transition-colors">Low</button>
+                    </div>
+                </div>
+                <div>
+                    <label class="text-[10px] font-bold text-gray-400 uppercase tracking-widest block mb-1">Note</label>
+                    <textarea rows="3" placeholder="Context for the legal team..." class="w-full border rounded-lg p-2.5 text-sm focus:outline-none focus:border-[#FF6733] resize-none"></textarea>
+                </div>
+                <button onclick="submitEscalation()" class="w-full btn-ps py-3">Escalate Now</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- AI Orchestrator Overlay -->
+    <div id="aiOrchestrator" class="fixed inset-0 hidden z-[400] flex items-center justify-center" style="background: rgba(28,28,27,0.9); backdrop-filter:blur(4px);">
+        <div class="text-center">
+            <div class="w-16 h-16 bg-[#FF6733] rounded-2xl flex items-center justify-center mx-auto mb-5 ai-pulse shadow-2xl shadow-orange-500/20">
+                <i class="fas fa-project-diagram text-white text-2xl"></i>
+            </div>
+            <h2 class="text-white text-xl font-black mb-2" id="orchestrator-title">Orchestrating Legal Workflow...</h2>
+            <p class="text-gray-400 text-sm max-w-xs mx-auto" id="orchestrator-desc">AI is triaging risk, checking playbooks, and routing to the optimal reviewer.</p>
+        </div>
+    </div>
+
+    <script>
+    // ============================================================
+    // STATE
+    // ============================================================
+    let chatOpen = false;
+    let workflowOpen = false;
+    let activeClause = null;
+    let slaTimers = {};
+
+    const contractData = {
+        schuppe: {
+            label: 'Schuppe & Sons — MSA', id: '#MSA-2024-0047',
+            owner: 'DS — Legal Ops', slaMinutes: 134, stage: 4, // 0-indexed
+            hasBlocker: true, blocker: 'Awaiting Counsel Sign-off',
+            filename: 'MSA_v2_Final_Counterparty.pdf'
+        },
+        ondricka: {
+            label: 'Ondricka Ltd — NDA', id: '#NDA-2024-0031',
+            owner: 'AI — Auto-Routed', slaMinutes: 480, stage: 7,
+            hasBlocker: false, blocker: '',
+            filename: 'Ondricka_NDA_Standard.pdf'
+        },
+        medhurst: {
+            label: 'Medhurst Group — DPA', id: '#DPA-2024-0019',
+            owner: 'JK — Legal', slaMinutes: 320, stage: 5,
+            hasBlocker: false, blocker: '',
+            filename: 'Medhurst_DataProcessing_v1.pdf'
+        },
+        brightfield: {
+            label: 'Brightfield Tech — SLA', id: '#SLA-2024-0008',
+            owner: 'AI — Ingesting', slaMinutes: 720, stage: 0,
+            hasBlocker: false, blocker: '',
+            filename: 'Brightfield_SoftwareLicence.pdf'
+        }
+    };
+
+    const workflowStages = [
+        'INGESTED', 'TRIAGED', 'AUTO-ROUTED', 'AI REVIEW', 'LEGAL REVIEW', 'NEGOTIATION', 'SIGNATURE', 'CLOSED'
+    ];
+
+    let currentContract = 'schuppe';
+
+    // ============================================================
+    // WORKFLOW TRACKER
+    // ============================================================
+    function renderWorkflowStages(contractKey) {
+        const c = contractData[contractKey];
+        const container = document.getElementById('workflow-stages');
+        container.innerHTML = '';
+        workflowStages.forEach((stage, i) => {
+            if (i > 0) {
+                const arrow = document.createElement('span');
+                arrow.className = 'stage-arrow';
+                arrow.innerHTML = '<i class="fas fa-chevron-right"></i>';
+                container.appendChild(arrow);
+            }
+            const pill = document.createElement('div');
+            let cls = 'stage-pill ';
+            if (i < c.stage) cls += 'done';
+            else if (i === c.stage) cls += 'active';
+            else cls += 'pending';
+
+            const icon = i < c.stage ? '<i class="fas fa-check mr-1"></i>' : '';
+            pill.className = cls;
+            pill.innerHTML = icon + stage;
+            pill.onclick = () => showStageDetail(stage, i, c.stage);
+            container.appendChild(pill);
+        });
+    }
+
+    function updateWorkflowHeader(contractKey) {
+        const c = contractData[contractKey];
+        document.getElementById('wf-contract-label').textContent = c.label;
+        document.getElementById('wf-contract-id').textContent = c.id;
+        document.getElementById('wf-owner').textContent = c.owner;
+
+        // SLA
+        const slaEl = document.getElementById('wf-sla-text');
+        const slaWrap = document.getElementById('wf-sla-display');
+        const mins = c.slaMinutes;
+        const h = Math.floor(mins/60), m = mins%60;
+        slaEl.textContent = `${h}h ${m}m remaining`;
+        slaEl.className = 'font-bold ' + (mins < 120 ? 'sla-urgent' : mins < 300 ? 'sla-warn' : 'sla-ok');
+        const icon = slaWrap.querySelector('i');
+        icon.className = 'fas fa-clock text-xs ' + (mins < 120 ? 'sla-urgent' : mins < 300 ? 'sla-warn' : 'sla-ok');
+
+        // Blocker
+        const blockerBadge = document.getElementById('wf-blocker-badge');
+        if (c.hasBlocker) {
+            blockerBadge.classList.remove('hidden');
+            document.getElementById('wf-blocker-text').textContent = c.blocker;
+        } else {
+            blockerBadge.classList.add('hidden');
+        }
+    }
+
+    function toggleWorkflowTracker() {
+        const tracker = document.getElementById('workflow-tracker');
+        workflowOpen = !workflowOpen;
+        if (workflowOpen) {
+            tracker.classList.remove('hidden-tracker');
+            renderWorkflowStages(currentContract);
+            updateWorkflowHeader(currentContract);
+        } else {
+            tracker.classList.add('hidden-tracker');
+        }
+    }
+
+    function showStageDetail(stage, idx, current) {
+        // Quick feedback on stage click
+        const states = ['pending','pending','pending','pending','pending','pending','pending','pending'];
+        const msg = idx < current ? `Stage "${stage}" completed.` :
+                    idx === current ? `Currently in "${stage}". Owner: ${contractData[currentContract].owner}` :
+                    `Stage "${stage}" not yet reached.`;
+        showOrchestrator(msg, 800);
+    }
+
+    // ============================================================
+    // CONTRACT SELECTION
+    // ============================================================
+    function selectContract(el, key) {
+        document.querySelectorAll('.nav-contract').forEach(e => e.classList.remove('active'));
+        el.classList.add('active');
+        currentContract = key;
+        const c = contractData[key];
+        document.getElementById('doc-filename').textContent = c.filename;
+        if (workflowOpen) {
+            renderWorkflowStages(key);
+            updateWorkflowHeader(key);
+        }
+        // Reset AI panel
+        document.getElementById('aiSummary').textContent = 'Contract loaded. Click a highlighted clause to analyse, or use the AI assistant below.';
+        document.getElementById('recommendationCard').classList.add('hidden');
+        document.getElementById('policyPanel').classList.add('hidden');
+        document.getElementById('confidenceBar').style.width = '0%';
+        document.getElementById('confidenceText').textContent = '—';
+        activeClause = null;
+        document.querySelectorAll('.clause-highlight').forEach(e => e.classList.remove('active'));
+    }
+
+    // ============================================================
+    // CLAUSE ANALYSIS
+    // ============================================================
+    const contextData = {
+        indemnity: {
+            summary: "AI detected a deviation in the Indemnity clause. Current language includes 'gross negligence' but omits IP infringement carve-outs required by your UK insurance policy (Policy L-04).",
+            title: "Incomplete Indemnity Scope",
+            desc: "Current wording exposes PortSwigger to uncapped indirect costs. Standard fallback adds IP infringement carve-out with a 2x aggregate fee cap.",
+            suggestion: '"...arising out of breach of warranty, gross negligence, or third-party IP infringement claims, subject to a cap equal to 2x aggregate fees paid."',
+            badge: "CRITICAL",
+            historical: "81% Accepted by counterparty",
+            confidence: 94,
+            policies: [
+                { name: 'Policy L-04 — IP Carve-out', pass: false },
+                { name: 'Policy L-07 — Indemnity Cap', pass: false },
+                { name: 'Policy L-02 — Gross Neg. Language', pass: true }
+            ]
+        },
+        liability: {
+            summary: "Liability cap set at 24 months exceeds your standard playbook limit of 12 months. For a £450K contract this represents material financial exposure.",
+            title: "Excessive Liability Exposure",
+            desc: "24-month look-back period is high-risk for this contract value. Schuppe accepted 12 months in 3 of 4 recent MSA negotiations.",
+            suggestion: '"...Total Liability shall not exceed total Fees paid in the preceding 12 months under the applicable Statement of Work."',
+            badge: "HIGH RISK",
+            historical: "75% Accepted by counterparty",
+            confidence: 88,
+            policies: [
+                { name: 'Policy L-01 — Liability Cap 12M', pass: false },
+                { name: 'Policy L-09 — Consequential Dmgs', pass: true },
+                { name: 'Policy L-03 — SOW Reference', pass: true }
+            ]
+        }
+    };
+
+    function focusClause(type) {
+        document.querySelectorAll('.clause-highlight').forEach(e => e.classList.remove('active'));
+        const clauseEl = document.getElementById('clause-' + type);
+        if (clauseEl) clauseEl.classList.add('active');
+        activeClause = type;
+
+        const data = contextData[type];
+        const card = document.getElementById('recommendationCard');
+        const policyPanel = document.getElementById('policyPanel');
+
+        document.getElementById('aiSummary').textContent = data.summary;
+        card.classList.remove('hidden');
+        document.getElementById('recTitle').textContent = data.title;
+        document.getElementById('recDesc').textContent = data.desc;
+        document.getElementById('recSuggestion').textContent = data.suggestion;
+        document.getElementById('rec-badge').textContent = data.badge;
+        document.getElementById('recHistorical').textContent = data.historical;
+
+        // Confidence
+        document.getElementById('confidenceBar').style.width = data.confidence + '%';
+        document.getElementById('confidenceText').textContent = data.confidence + '%';
+
+        // Policy checks
+        policyPanel.classList.remove('hidden');
+        const checksContainer = document.getElementById('policy-checks');
+        checksContainer.innerHTML = '';
+        let fails = 0;
+        data.policies.forEach(p => {
+            if (!p.pass) fails++;
+            const div = document.createElement('div');
+            div.className = 'flex items-center gap-2 py-1.5 border-b border-gray-50 last:border-0';
+            div.innerHTML = `
+                <div class="w-4 h-4 rounded-full flex items-center justify-center flex-shrink-0 ${p.pass ? 'bg-green-100' : 'bg-red-100'}">
+                    <i class="fas fa-${p.pass ? 'check' : 'times'} text-[8px] ${p.pass ? 'text-green-500' : 'text-red-500'}"></i>
+                </div>
+                <span class="${p.pass ? 'text-gray-600' : 'text-red-600 font-semibold'}">${p.name}</span>
+            `;
+            checksContainer.appendChild(div);
+        });
+        document.getElementById('policy-fail-count').textContent = fails + ' Fail' + (fails !== 1 ? 's' : '');
+    }
+
+    // ============================================================
+    // APPLY CHANGE
+    // ============================================================
+    function applyChange(event) {
+        const btn = event.target;
+        btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-1"></i> Applying...';
+        btn.disabled = true;
+        showOrchestrator('Applying AI-suggested clause and updating document...', 1200);
+        setTimeout(() => {
+            btn.innerHTML = '<i class="fas fa-check mr-1"></i> Applied';
+            btn.style.background = '#16a34a';
+            // Advance workflow stage
+            if (contractData[currentContract].stage < 7) {
+                contractData[currentContract].stage++;
+                if (workflowOpen) {
+                    renderWorkflowStages(currentContract);
+                    updateWorkflowHeader(currentContract);
+                }
+            }
+        }, 1200);
+    }
+
+    // ============================================================
+    // DOCUMENT TABS
+    // ============================================================
+    function switchDocTab(tab) {
+        ['contract','redline','summary'].forEach(t => {
+            document.getElementById('doc-tab-' + t).classList.toggle('hidden', t !== tab);
+            document.getElementById('tab-' + t).classList.toggle('active', t === tab);
+        });
+    }
+
+    // ============================================================
+    // CHAT (floating)
+    // ============================================================
+    const aiResponses = {
+        'summarise risks': 'This MSA has 2 critical issues: (1) Indemnity clause missing IP carve-out per Policy L-04, exposing PortSwigger to uncapped third-party claims. (2) Liability cap at 24 months vs your 12-month standard. Combined risk score: 7.4/10. Recommend manual review before countersigning.',
+        'check playbook': 'Playbook check complete. 2 policy failures detected: L-01 (Liability Cap) and L-04 (IP Carve-out). 5 policies passed including consequential damages exclusion and confidentiality terms. Suggested redlines have been pre-drafted.',
+        'draft counter-clause': 'Draft counter for §5.1:\n\n"Notwithstanding the foregoing, Service Provider\'s total aggregate liability shall not exceed the fees paid in the preceding 12 months under the applicable Statement of Work giving rise to the claim."\n\nThis aligns with your standard playbook and reflects accepted language in 3 of 4 previous Schuppe negotiations.',
+        'vendor history': 'Schuppe & Sons history: 4 contracts reviewed since 2021. Average negotiation cycle: 18 days. Accepted standard playbook terms in 78% of cases. Key precedent: accepted 12-month liability cap on #MSA-2022-0031. No outstanding disputes on file.',
+        'default': 'I\'ve analysed your query in the context of the Schuppe MSA. Based on your legal playbook and historical negotiation data, this contract sits at high risk (7.4/10) with two critical clause deviations. Would you like me to draft specific redlines, run a full policy check, or review vendor negotiation history?'
+    };
+
+    function toggleChatPanel() {
+        chatOpen = !chatOpen;
+        const panel = document.getElementById('ai-chat-panel');
+        const fabIcon = document.getElementById('chat-fab-icon');
+        panel.classList.toggle('chat-closed', !chatOpen);
+        fabIcon.className = chatOpen ? 'fas fa-times' : 'fas fa-comment-dots';
+    }
+
+    function sendChatMessage() {
+        const input = document.getElementById('chat-input');
+        const msg = input.value.trim();
+        if (!msg) return;
+        appendChatMsg(msg, 'user');
+        input.value = '';
+        appendTypingIndicator();
+        const delay = 800 + Math.random() * 600;
+        setTimeout(() => {
+            removeTypingIndicator();
+            const key = Object.keys(aiResponses).find(k => msg.toLowerCase().includes(k)) || 'default';
+            appendChatMsg(aiResponses[key], 'ai');
+        }, delay);
+    }
+
+    function sendQuickPrompt(btn) {
+        const msg = btn.textContent;
+        document.getElementById('chat-input').value = msg;
+        sendChatMessage();
+    }
+
+    function handleChatKey(e) {
+        if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendChatMessage(); }
+    }
+
+    function appendChatMsg(text, role) {
+        const container = document.getElementById('chat-messages');
+        const div = document.createElement('div');
+        div.className = 'flex items-start gap-2 chat-msg ' + (role === 'user' ? 'flex-row-reverse' : '');
+        const avatar = role === 'user'
+            ? `<div class="w-6 h-6 bg-[#FF6733] rounded-lg flex-shrink-0 flex items-center justify-center text-white text-[9px] font-black">DS</div>`
+            : `<div class="w-6 h-6 bg-gray-800 rounded-lg flex-shrink-0 flex items-center justify-center text-white text-[9px]"><i class="fas fa-brain"></i></div>`;
+        const bubble = role === 'user'
+            ? `<div class="bg-[#FF6733] text-white rounded-xl rounded-tr-none p-3 text-xs leading-relaxed max-w-[80%]" style="white-space:pre-wrap">${text}</div>`
+            : `<div class="bg-gray-50 border border-gray-100 rounded-xl rounded-tl-none p-3 text-xs text-gray-700 leading-relaxed max-w-[85%]" style="white-space:pre-wrap">${text}</div>`;
+        div.innerHTML = avatar + bubble;
+        container.appendChild(div);
+        container.scrollTop = container.scrollHeight;
+    }
+
+    function appendTypingIndicator() {
+        const container = document.getElementById('chat-messages');
+        const div = document.createElement('div');
+        div.id = 'typing-indicator';
+        div.className = 'flex items-start gap-2 chat-msg';
+        div.innerHTML = `
+            <div class="w-6 h-6 bg-gray-800 rounded-lg flex-shrink-0 flex items-center justify-center text-white text-[9px]"><i class="fas fa-brain"></i></div>
+            <div class="bg-gray-50 border border-gray-100 rounded-xl rounded-tl-none p-3 flex gap-1 items-center">
+                <span class="w-1.5 h-1.5 bg-gray-400 rounded-full" style="animation:pulse 1s infinite 0s"></span>
+                <span class="w-1.5 h-1.5 bg-gray-400 rounded-full" style="animation:pulse 1s infinite 0.2s"></span>
+                <span class="w-1.5 h-1.5 bg-gray-400 rounded-full" style="animation:pulse 1s infinite 0.4s"></span>
+            </div>`;
+        container.appendChild(div);
+        container.scrollTop = container.scrollHeight;
+    }
+
+    function removeTypingIndicator() {
+        const el = document.getElementById('typing-indicator');
+        if (el) el.remove();
+    }
+
+    function clearChat() {
+        document.getElementById('chat-messages').innerHTML = '';
+        appendChatMsg("Chat cleared. I still have full context of the active contract. How can I help?", 'ai');
+    }
+
+    // ============================================================
+    // TEAM CHAT
+    // ============================================================
+    function sendTeamMsg() {
+        const input = document.getElementById('team-chat-input');
+        const msg = input.value.trim();
+        if (!msg) return;
+        const container = document.getElementById('team-chat-msgs');
+        const div = document.createElement('div');
+        div.className = 'flex items-start gap-2 flex-row-reverse';
+        div.innerHTML = `
+            <div class="w-5 h-5 bg-[#FF6733] rounded-full flex-shrink-0 flex items-center justify-center text-white text-[7px] font-black">DS</div>
+            <div class="bg-[#FFF2ED] border border-[#FFD8C9] p-2 rounded-lg rounded-tr-none text-[11px]">${msg}</div>`;
+        container.appendChild(div);
+        container.scrollTop = container.scrollHeight;
+        input.value = '';
+    }
+
+    // ============================================================
+    // DROPDOWNS
+    // ============================================================
+    function toggleDropdown(id) {
+        const menu = document.getElementById(id);
+        const isOpen = menu.classList.contains('open');
+        document.querySelectorAll('.dropdown-menu').forEach(m => m.classList.remove('open'));
+        if (!isOpen) menu.classList.add('open');
+    }
+    document.addEventListener('click', (e) => {
+        if (!e.target.closest('[onclick*="toggleDropdown"]') && !e.target.closest('.dropdown-menu')) {
+            document.querySelectorAll('.dropdown-menu').forEach(m => m.classList.remove('open'));
+        }
+    });
+
+    // ============================================================
+    // MODALS
+    // ============================================================
+    const kpiData = {
+        time: {
+            title: 'Review Time Saved', sub: 'Q2 2024 — Legal Ops',
+            body: `<div class="grid grid-cols-2 gap-4 mb-4">
+                <div class="bg-gray-50 rounded-xl p-4 text-center"><p class="text-2xl font-black">14.2h</p><p class="text-xs text-gray-400">This Quarter</p></div>
+                <div class="bg-gray-50 rounded-xl p-4 text-center"><p class="text-2xl font-black text-green-500">+22%</p><p class="text-xs text-gray-400">vs Q1 2024</p></div>
+            </div>
+            <p class="text-sm text-gray-600 leading-relaxed">AI-assisted clause detection and auto-routing reduced average review time from 4.2 hours to 1.8 hours per contract. Highest savings in NDA and standard MSA categories.</p>`
+        },
+        revenue: {
+            title: 'Revenue Unblocked', sub: 'Q2 2024 — Pipeline Impact',
+            body: `<div class="grid grid-cols-2 gap-4 mb-4">
+                <div class="bg-gray-50 rounded-xl p-4 text-center"><p class="text-2xl font-black">£1.8m</p><p class="text-xs text-gray-400">Unblocked</p></div>
+                <div class="bg-gray-50 rounded-xl p-4 text-center"><p class="text-2xl font-black">8</p><p class="text-xs text-gray-400">Contracts Accelerated</p></div>
+            </div>
+            <p class="text-sm text-gray-600 leading-relaxed">Contracts previously stalled in legal review were fast-tracked through AI triage, reducing average deal cycle by 61% and enabling earlier revenue recognition.</p>`
+        },
+        approval: {
+            title: 'Auto-Approval Rate', sub: 'Q2 2024 — AI Decision Engine',
+            body: `<div class="grid grid-cols-2 gap-4 mb-4">
+                <div class="bg-gray-50 rounded-xl p-4 text-center"><p class="text-2xl font-black">82%</p><p class="text-xs text-gray-400">Auto-Approved</p></div>
+                <div class="bg-gray-50 rounded-xl p-4 text-center"><p class="text-2xl font-black text-blue-500">98%</p><p class="text-xs text-gray-400">AI Confidence</p></div>
+            </div>
+            <p class="text-sm text-gray-600 leading-relaxed">82% of contracts met all playbook criteria and were approved without human intervention. Target is 90% by end of Q3 2024 through expanded clause libraries.</p>`
+        },
+        cycle: {
+            title: 'Cycle Reduction', sub: 'Q2 2024 — vs Baseline',
+            body: `<div class="grid grid-cols-2 gap-4 mb-4">
+                <div class="bg-gray-50 rounded-xl p-4 text-center"><p class="text-2xl font-black text-red-500">-61%</p><p class="text-xs text-gray-400">Achieved</p></div>
+                <div class="bg-gray-50 rounded-xl p-4 text-center"><p class="text-2xl font-black text-gray-400">-75%</p><p class="text-xs text-gray-400">Target</p></div>
+            </div>
+            <p class="text-sm text-gray-600 leading-relaxed">Average contract cycle reduced from 23 days to 9 days. Gap to target driven by complex MSA negotiations requiring senior counsel involvement. Roadmap: AI-assisted negotiation drafts in Q3.</p>`
+        }
+    };
+
+    function showKpiModal(key) {
+        const d = kpiData[key];
+        document.getElementById('kpi-modal-title').textContent = d.title;
+        document.getElementById('kpi-modal-sub').textContent = d.sub;
+        document.getElementById('kpi-modal-body').innerHTML = d.body;
+        document.getElementById('kpi-modal').classList.add('show');
+    }
+
+    function showNewContractModal() {
+        document.getElementById('new-contract-modal').classList.add('show');
+    }
+
+    function showEscalateModal() {
+        document.getElementById('escalate-modal').classList.add('show');
+    }
+
+    function closeModal(id) {
+        document.getElementById(id).classList.remove('show');
+    }
+
+    function ingestContract() {
+        closeModal('new-contract-modal');
+        showOrchestrator('AI is ingesting document, extracting clauses, and triaging risk...', 2000);
+    }
+
+    function submitEscalation() {
+        closeModal('escalate-modal');
+        showOrchestrator('Escalation submitted to Legal Team...', 1200);
+    }
+
+    function setPriority(btn, level) {
+        btn.parentElement.querySelectorAll('button').forEach(b => {
+            b.classList.remove('border-red-400','border-amber-400','border-gray-400','bg-red-100','bg-amber-100','bg-gray-100');
+        });
+        const colors = { high: ['border-red-400','bg-red-100'], medium: ['border-amber-400','bg-amber-100'], low: ['border-gray-400','bg-gray-100'] };
+        colors[level].forEach(c => btn.classList.add(c));
+    }
+
+    // ============================================================
+    // PAGE NAV (placeholder)
+    // ============================================================
+    function showPage(page) {
+        document.querySelectorAll('.nav-page-btn').forEach(b => {
+            const isActive = b.dataset.page === page;
+            b.className = 'nav-page-btn px-4 py-2 rounded-lg text-[11px] font-semibold transition-colors ' +
+                (isActive ? 'text-[#FF6733] bg-[#FFF2ED] font-bold' : 'text-gray-500 hover:bg-gray-100');
+        });
+        if (page !== 'review') {
+            showOrchestrator(`Loading ${page.charAt(0).toUpperCase() + page.slice(1)} module...`, 900);
+            setTimeout(() => {
+                document.querySelectorAll('.nav-page-btn').forEach(b => {
+                    if (b.dataset.page === 'review') b.className = 'nav-page-btn px-4 py-2 rounded-lg text-[11px] font-bold text-[#FF6733] bg-[#FFF2ED]';
+                });
+            }, 1000);
+        }
+    }
+
+    // ============================================================
+    // ORCHESTRATOR OVERLAY
+    // ============================================================
+    function showOrchestrator(desc, duration) {
+        const overlay = document.getElementById('aiOrchestrator');
+        document.getElementById('orchestrator-desc').textContent = desc;
+        overlay.classList.remove('hidden');
+        overlay.style.display = 'flex';
+        setTimeout(() => {
+            overlay.classList.add('hidden');
+            overlay.style.display = 'none';
+        }, duration);
+    }
+
+    // ============================================================
+    // AI PANEL ACTIONS
+    // ============================================================
+    function refreshAI() {
+        if (activeClause) {
+            document.getElementById('aiSummary').textContent = 'Re-analysing clause against latest playbook version...';
+            document.getElementById('confidenceBar').style.width = '0%';
+            document.getElementById('confidenceText').textContent = '...';
+            setTimeout(() => focusClause(activeClause), 900);
+        } else {
+            document.getElementById('aiSummary').textContent = 'Select a clause to analyse.';
+        }
+    }
+
+    function exportAIReport() {
+        showOrchestrator('Generating AI risk report PDF...', 1400);
+    }
+
+    // ============================================================
+    // CONTRACT SEARCH FILTER
+    // ============================================================
+    function filterContracts(q) {
+        document.querySelectorAll('.nav-contract').forEach(el => {
+            const name = el.querySelector('.font-bold')?.textContent?.toLowerCase() || '';
+            el.style.display = name.includes(q.toLowerCase()) ? '' : 'none';
+        });
+    }
+
+    // ============================================================
+    // REDLINE ACCEPT
+    // ============================================================
+    function acceptRedline(btn) {
+        const card = btn.closest('.border');
+        card.className = card.className.replace('border-red-200','border-green-200').replace('bg-red-50','bg-green-50');
+        card.querySelector('.badge').textContent = 'Accepted';
+        card.querySelector('.badge').className = 'badge bg-green-100 text-green-600';
+        card.querySelector('.text-[10px].font-black').className = 'text-[10px] font-black text-green-600 uppercase';
+        btn.closest('.flex').innerHTML = '<span class="text-xs font-bold text-green-600"><i class="fas fa-check mr-1"></i> Redline accepted</span>';
+    }
+
+    // ============================================================
+    // SLA COUNTDOWN (live tick)
+    // ============================================================
+    setInterval(() => {
+        Object.keys(contractData).forEach(k => {
+            if (contractData[k].slaMinutes > 0) contractData[k].slaMinutes--;
+        });
+        if (workflowOpen) updateWorkflowHeader(currentContract);
+    }, 60000);
+
+    // ============================================================
+    // INIT
+    // ============================================================
+    setTimeout(() => focusClause('indemnity'), 800);
+    setTimeout(() => {
+        toggleWorkflowTracker();
+    }, 400);
+    </script>
+</body>
+</html>
